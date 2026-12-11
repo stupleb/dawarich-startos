@@ -98,7 +98,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
     effects,
     { imageId: 'valkey' },
     sdk.Mounts.of().mountVolume({
-      volumeId: 'valkey',
+      volume: sdk.volumes.valkey,
       subpath: null,
       mountpoint: '/data',
       readonly: false,
@@ -310,7 +310,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
               recorderMounts
                 .mountAssets({ subpath: null, mountpoint: ASSETS_PATH })
                 .mountVolume({
-                  volumeId: 'main',
+                  volume: sdk.volumes.main,
                   subpath: 'recorder-sync',
                   mountpoint: SYNC_STATE_PATH,
                   readonly: false,
