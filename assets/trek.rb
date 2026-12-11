@@ -19,8 +19,11 @@ if url.blank?
   exit 0
 end
 
-source = user.trip_sources.find_or_initialize_by(provider: 'trek', base_url: url.strip.chomp('/'))
-attributes = { api_key: api_key, skip_ssl_verification: false, status: :active, last_error: nil }
+# The source holding the key being replaced keeps its trips, whatever address it was saved under.
+previous = ENV['STARTOS_PREVIOUS_API_KEY'].presence
+source = (previous && user.trip_sources.where(provider: 'trek').find { |s| s.api_key == previous }) ||
+         user.trip_sources.find_or_initialize_by(provider: 'trek', base_url: url.strip.chomp('/'))
+attributes = { base_url: url, api_key: api_key, skip_ssl_verification: false, status: :active, last_error: nil }
 alert = nil
 begin
   source.assign_attributes(attributes)

@@ -58,7 +58,7 @@ const trekHostId = 'main'
 const trekPort = 3000
 
 export const dbMounts = sdk.Mounts.of().mountVolume({
-  volumeId: 'db',
+  volume: sdk.volumes.db,
   subpath: null,
   mountpoint: POSTGRES_PATH,
   readonly: false,
@@ -66,7 +66,7 @@ export const dbMounts = sdk.Mounts.of().mountVolume({
 
 export const appMounts = sdk.Mounts.of()
   .mountVolume({
-    volumeId: 'main',
+    volume: sdk.volumes.main,
     subpath: 'storage',
     mountpoint: '/var/app/storage',
     readonly: false,
@@ -233,7 +233,16 @@ export async function getApplicationHosts(
     })
     .const()
   const osIp = await sdk.getOsIp(effects)
-  return [...new Set([...hostnames, osIp, 'localhost', '127.0.0.1', '[::1]'])]
+  return [
+    ...new Set([
+      ...hostnames,
+      osIp,
+      'startos.internal',
+      'localhost',
+      '127.0.0.1',
+      '[::1]',
+    ]),
+  ]
 }
 
 export function urlHost(url: string | null): string | undefined {
@@ -499,6 +508,7 @@ export async function saveConnectionSettings(
   userId: number,
   url: string,
   apiKey: string,
+  previousApiKey = '',
 ): Promise<string | null> {
   const store = await storeJson.read().once()
   const postgresPassword = store?.postgresPassword
@@ -520,6 +530,7 @@ export async function saveConnectionSettings(
             STARTOS_USER_ID: String(userId),
             STARTOS_URL: url,
             STARTOS_API_KEY: apiKey,
+            STARTOS_PREVIOUS_API_KEY: previousApiKey,
           },
           timeout: 300_000,
         },
@@ -1144,6 +1155,7 @@ async function adoptTrekKey(
       c.userId,
       url,
       key.secret,
+      c.key?.secret,
     )
     if (alert) problem = { code: 'failed', detail: alert }
   }
