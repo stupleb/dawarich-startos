@@ -2,6 +2,7 @@ import { storeJson } from '../fileModels/store.json'
 import { i18n } from '../i18n'
 import { sdk } from '../sdk'
 import {
+  clearApprovalTask,
   IMMICH_ID,
   immichVersionRange,
   immichVersion,
@@ -77,6 +78,7 @@ export const disconnectImmich = sdk.Action.withInput(
     )
       await saveConnectionSettings(effects, 'immich', connection.userId, '', '')
     await updateImmichConnection(effects, connection.userId, () => null)
+    await clearApprovalTask(effects, IMMICH_ID, connection.userId)
     return {
       version: '1',
       title: i18n('Immich Disconnected'),

@@ -2,6 +2,7 @@ import { storeJson } from '../fileModels/store.json'
 import { i18n } from '../i18n'
 import { sdk } from '../sdk'
 import {
+  clearApprovalTask,
   AIRTRAIL_ID,
   adoptAirtrailKey,
   airtrailAccount,
@@ -87,6 +88,7 @@ export const confirmAirtrailAccount = sdk.Action.withInput(
         current?.key ? { ...current, pendingKey: null, held: null } : null,
       )
       await sdk.action.clearTask(effects, airtrailConfirmTaskId(c.userId))
+      await clearApprovalTask(effects, AIRTRAIL_ID, c.userId)
     }
 
     if (input.decision === 'refuse') {
