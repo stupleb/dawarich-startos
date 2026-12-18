@@ -2,6 +2,7 @@ import { storeJson } from '../fileModels/store.json'
 import { i18n } from '../i18n'
 import { sdk } from '../sdk'
 import {
+  clearApprovalTask,
   listDawarichAccounts,
   revokeTrekAccess,
   saveConnectionSettings,
@@ -81,6 +82,7 @@ export const disconnectTrek = sdk.Action.withInput(
         connection.key.secret,
       )
     await updateTrekConnection(effects, connection.userId, () => null)
+    await clearApprovalTask(effects, TREK_ID, connection.userId)
     return {
       version: '1',
       title: i18n('TREK Disconnected'),

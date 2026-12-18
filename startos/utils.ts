@@ -420,13 +420,57 @@ export function newImmichKey(enrich: boolean): ImmichKey {
   return { ...newKey(), enrich }
 }
 
+// Typed here: importing a service's action would bundle its whole package.
+const approveAccess = { id: 'approve-access' } as {
+  readonly id: 'approve-access'
+  readonly _INPUT: { request: string; account: string | null }
+}
+
+export const approvalTaskId = (packageId: string, userId: number) =>
+  `${packageId}-approve-access:${userId}`
+
+export const clearApprovalTask = (
+  effects: T.Effects,
+  packageId: string,
+  userId: number,
+) => sdk.action.clearTask(effects, approvalTaskId(packageId, userId))
+
+type AccessRequested = Awaited<ReturnType<typeof sdk.action.run>>
+
+// A service whose form lacks noTask answers with no request id and raises the task on its own page.
+async function raiseApprovalTask(
+  effects: T.Effects,
+  packageId: string,
+  userId: number,
+  res: AccessRequested,
+  reason: string,
+  account: string | null,
+) {
+  const request =
+    res?.version === '1' && res.result?.type === 'single'
+      ? res.result.value
+      : null
+  if (!request) return
+  await sdk.action.createTask(effects, packageId, approveAccess, 'important', {
+    reason,
+    replayId: approvalTaskId(packageId, userId),
+    when: { condition: 'input-not-matches', once: true },
+    input: {
+      kind: 'partial',
+      accept: [{ request }],
+      set: { request, ...(account && { account }) },
+    },
+  })
+}
+
 // Immich releases differ in whether their form takes a label and offers asset.update.
 export async function requestImmichAccess(
   effects: T.Effects,
   key: ImmichKey,
-  label: string,
+  account: { id: number; email: string },
 ) {
-  await sdk.action.run({
+  const label = account.email
+  const res = await sdk.action.run({
     effects,
     packageId: IMMICH_ID,
     actionId: 'request-access',
@@ -452,9 +496,25 @@ export async function requestImmichAccess(
           ...(key.enrich ? ['asset.update'] : []),
         ],
         ...('label' in spec ? { label: label.slice(0, 64) } : {}),
+        ...('noTask' in spec ? { noTask: true } : {}),
       }
     },
   })
+  await raiseApprovalTask(
+    effects,
+    IMMICH_ID,
+    account.id,
+    res,
+    key.enrich
+      ? i18n(
+          'Approve Dawarich reading ${email}’s Immich photos and adding locations to them',
+          { email: account.email },
+        )
+      : i18n('Approve Dawarich reading ${email}’s Immich photos', {
+          email: account.email,
+        }),
+    account.email,
+  )
 }
 
 // A null hash revokes every key Dawarich holds in Immich.
@@ -639,7 +699,7 @@ export async function checkImmichAccess(
       if (account === 'unapproved') {
         waiting.push(
           i18n(
-            'Approve Dawarich’s request for ${email} in Immich’s tasks. If you denied it, run Disconnect Immich to stop asking, or Connect Immich to ask again.',
+            'Approve Dawarich’s request for ${email} in its Approve Access task. If you denied it, run Disconnect Immich to stop asking, or Connect Immich to ask again.',
             { email },
           ),
         )
@@ -771,18 +831,34 @@ export function airtrailBridgeAddress(effects: T.Effects) {
 export async function requestAirtrailAccess(
   effects: T.Effects,
   key: AirtrailKey,
-  label: string,
+  account: { id: number; email: string },
+  username: string,
 ) {
-  await sdk.action.run({
+  const res = await sdk.action.run({
     effects,
     packageId: AIRTRAIL_ID,
     actionId: 'request-access',
-    input: () => ({
+    input: ({ spec }) => ({
       keyHash: key.keyHash,
       permissions: ['flight.read.own', 'profile.read', 'tracks.read'],
-      label: label.slice(0, 64),
+      label: `${account.email} → ${username}`.slice(0, 64),
+      ...('noTask' in spec ? { noTask: true } : {}),
     }),
   })
+  await raiseApprovalTask(
+    effects,
+    AIRTRAIL_ID,
+    account.id,
+    res,
+    i18n(
+      'Approve Dawarich reading ${username}’s AirTrail flights for ${email}',
+      {
+        username,
+        email: account.email,
+      },
+    ),
+    username,
+  )
 }
 
 // A null hash revokes every key Dawarich holds in AirTrail.
@@ -979,7 +1055,7 @@ export async function checkAirtrailAccess(
       if (account === 'unapproved') {
         waiting.push(
           i18n(
-            'Approve Dawarich’s request for ${email} in AirTrail’s tasks, with the AirTrail account ${username}. If you denied it, run Disconnect AirTrail to stop asking, or Connect AirTrail to ask again.',
+            'Approve Dawarich’s request for ${email} in its Approve Access task, with the AirTrail account ${username}. If you denied it, run Disconnect AirTrail to stop asking, or Connect AirTrail to ask again.',
             { email, username },
           ),
         )
@@ -1070,13 +1146,13 @@ export function newTrekKey(): TrekKey {
 export async function requestTrekAccess(
   effects: T.Effects,
   key: TrekKey,
-  label: string,
+  account: { id: number; email: string },
 ) {
-  await sdk.action.run({
+  const res = await sdk.action.run({
     effects,
     packageId: TREK_ID,
     actionId: 'request-access',
-    input: () => ({
+    input: ({ spec }) => ({
       keyHash: key.keyHash,
       keyPrefix: key.secret.slice(0, 13),
       // Every section Dawarich's Trek::Itinerary stores.
@@ -1089,9 +1165,20 @@ export async function requestTrekAccess(
         'accommodations',
         'travellers',
       ],
-      label: label.slice(0, 64),
+      label: account.email.slice(0, 64),
+      ...('noTask' in spec ? { noTask: true } : {}),
     }),
   })
+  await raiseApprovalTask(
+    effects,
+    TREK_ID,
+    account.id,
+    res,
+    i18n('Approve Dawarich reading TREK trips for ${email}', {
+      email: account.email,
+    }),
+    null,
+  )
 }
 
 // A null hash revokes every key Dawarich holds in TREK.
@@ -1224,7 +1311,7 @@ export async function checkTrekAccess(
       if (state === 'unapproved') {
         waiting.push(
           i18n(
-            'Approve Dawarich’s request for ${email} in TREK’s tasks. If you denied it, run Disconnect TREK to stop asking, or Connect TREK to ask again.',
+            'Approve Dawarich’s request for ${email} in its Approve Access task. If you denied it, run Disconnect TREK to stop asking, or Connect TREK to ask again.',
             { email },
           ),
         )

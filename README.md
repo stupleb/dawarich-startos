@@ -208,7 +208,7 @@ Fifteen actions. The two Recorder actions sit in an **OwnTracks Recorder** group
 
 - **When:** to show a person's Immich photos on their Dawarich map, to change whether Dawarich may add locations to them, or to ask again after a request was denied or approved with the wrong account.
 - **Input:** the Dawarich account (no default), and **Add locations to photos** (off by default), which lets Dawarich's Enrich feature write positions into that person's Immich photos that have none.
-- **What it changes:** generates a key, records it as the account's pending key in `immichConnections`, and asks Immich for access with it. Immich raises a task, which names the Dawarich account's email when the installed Immich takes a label. Once the user approves it with the Immich account that has the same email, the Immich health check puts the key into use within 15 seconds. A key already in use keeps working until then.
+- **What it changes:** generates a key, records it as the account's pending key in `immichConnections`, and asks Immich for access with it. Dawarich raises a task on Immich's Approve Access action, shown on Dawarich's page, whose prefill names the request and the Dawarich account's email, so the form opens with the Immich account of that email selected. An Immich whose `request-access` form has no `noTask` field raises the task on its own page instead, with no account selected. Once the user approves it with the Immich account that has the same email, the Immich health check puts the key into use within 15 seconds. A key already in use keeps working until then.
 - **Refuses** while Immich is stopped, and refuses **Add locations to photos** when the installed Immich doesn't offer `asset.update`. Neither email is verified by either app: the match only means the same address was entered in both.
 - **Cost:** a few seconds, no restart. Putting the key into use later takes about ten seconds more (a temporary Rails process).
 - **Repeat safety:** each run withdraws the account's waiting request and makes a new one. Immich deletes the key a newly approved one replaces.
@@ -226,7 +226,7 @@ Fifteen actions. The two Recorder actions sit in an **OwnTracks Recorder** group
 
 - **When:** to import a person's AirTrail flights into their Dawarich account, or to ask again after a request was denied.
 - **Input:** the Dawarich account (no default) and the person's current AirTrail username.
-- **What it changes:** generates a key, records it as the account's pending key in `airtrailConnections` with the username, and asks AirTrail for access with it. Once the user approves it in AirTrail's task, the AirTrail health check puts the key into use within 15 seconds if the approved account has that username, or holds it for Confirm AirTrail Account if not.
+- **What it changes:** generates a key, records it as the account's pending key in `airtrailConnections` with the username, and asks AirTrail for access with it. Dawarich raises a task on AirTrail's Approve Access action, shown on Dawarich's page, whose prefill names the request and the username, so the form opens with that AirTrail account selected; an AirTrail whose `request-access` form has no `noTask` field raises the task on its own page instead. Once the user approves it, the AirTrail health check puts the key into use within 15 seconds if the approved account has that username, or holds it for Confirm AirTrail Account if not.
 - **Refuses** while AirTrail is stopped.
 - **Cost:** a few seconds, no restart. Putting the key into use later takes about ten seconds more (a temporary Rails process).
 - **Repeat safety:** each run withdraws the account's waiting or held request and makes a new one. AirTrail deletes the key a newly approved one replaces.
@@ -249,7 +249,7 @@ Fifteen actions. The two Recorder actions sit in an **OwnTracks Recorder** group
 
 - **When:** to sync a person's TREK trips into their Dawarich account, or to ask again after a request was denied.
 - **Input:** the Dawarich account (no default).
-- **What it changes:** generates a key, records it as the account's pending key in `trekConnections`, and asks TREK for access with it. TREK raises a task that names the Dawarich account's email. Once the user approves it, the TREK health check saves the key as the account's TREK source within 15 seconds. A key already in use keeps working until then.
+- **What it changes:** generates a key, records it as the account's pending key in `trekConnections`, and asks TREK for access with it. Dawarich raises a task on TREK's Approve Access action, shown on Dawarich's page, whose prefill names the request; the user picks the TREK account. A TREK whose `request-access` form has no `noTask` field raises the task on its own page instead. Once the user approves it, the TREK health check saves the key as the account's TREK source within 15 seconds. A key already in use keeps working until then.
 - **Refuses** while TREK is stopped.
 - **Cost:** a few seconds, no restart. Putting the key into use later takes about ten seconds more (a temporary Rails process).
 - **Repeat safety:** each run withdraws the account's waiting request and makes a new one. TREK deletes the key a newly approved one replaces in the same TREK account.
@@ -278,12 +278,13 @@ Fifteen actions. The two Recorder actions sit in an **OwnTracks Recorder** group
 
 ## Tasks
 
-Two tasks. Only the admin-password task is critical.
+Only the admin-password task is critical.
 
-| Task               | Severity    | Raised when                                                                                 | Cleared when                                                                             |
-| ------------------ | ----------- | ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| Set Admin Password | `critical`  | No admin password is stored — on install, and on any init that finds none                   | Set Admin Password runs                                                                  |
-| Set Primary URL    | `important` | No address is stored, or the stored one is no longer one of the interface's HTTPS addresses | The stored address is one of them again: Set Primary URL runs, or the address comes back |
+| Task               | Severity    | Raised when                                                                                                                                          | Cleared when                                                                                      |
+| ------------------ | ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| Set Admin Password | `critical`  | No admin password is stored — on install, and on any init that finds none                                                                            | Set Admin Password runs                                                                           |
+| Set Primary URL    | `important` | No address is stored, or the stored one is no longer one of the interface's HTTPS addresses                                                          | The stored address is one of them again: Set Primary URL runs, or the address comes back          |
+| Approve Access     | `important` | Connect Immich, Connect AirTrail or Connect TREK asks that service for access: a task on that service's action, one per Dawarich account and service | The user approves or denies the request, or the matching Disconnect or a new Connect withdraws it |
 
 A service that will not start and offers no Start button is waiting on the admin-password task. The primary-URL task never stops Dawarich: email links use the fallback address until it is answered, and it can return whenever the chosen address is removed.
 
@@ -307,7 +308,7 @@ Three checks are shown, plus Immich, AirTrail and TREK while each is installed a
 - **OwnTracks Recorder Sync, `failure`:** names the Recorder user and the problem. A deleted Dawarich account: unlink and link again. An import Dawarich could not process: its reason is shown and on the account's Imports page; restart Dawarich to upload it again. Anything else carries the script's error. A failing link does not stop the others.
 - **OwnTracks Recorder Sync — "not installed":** a link exists but the Recorder is not installed. Install it, or unlink the user.
 - **Immich, healthy:** lists the connected accounts. `disabled` means no account is connected or waiting.
-- **Immich, `loading`:** names each account whose request Immich has not approved. Immich answers a denied request the same way, so the message offers both ways out: approve it in Immich's tasks, or after a denial run Disconnect Immich to stop asking or Connect Immich to ask again. Also "Paused" while Immich is stopped, and "Waiting for Immich to answer" while it starts.
+- **Immich, `loading`:** names each account whose request Immich has not approved. Immich answers a denied request the same way, so the message offers both ways out: approve it in the Approve Access task, or after a denial run Disconnect Immich to stop asking or Connect Immich to ask again. Also "Paused" while Immich is stopped, and "Waiting for Immich to answer" while it starts.
 - **Immich, `failure`:** names the account and the problem: the request was approved with another person's Immich account, Dawarich's connection test failed (its reason is shown), or Immich no longer accepts the key, because it or its account was deleted in Immich or another of Dawarich's requests was approved with the same Immich account. Run Connect Immich again for any of these. A deleted Dawarich account shows here too: run Disconnect Immich for it.
 - **AirTrail, healthy:** lists each connected Dawarich email with the AirTrail username it imports from, as AirTrail reports it now. `disabled` means no account is connected or waiting.
 - **AirTrail, `loading`:** names each request AirTrail has not approved (a denied request looks the same: Disconnect AirTrail to stop asking, or Connect AirTrail to ask again), and each approved account held for Confirm AirTrail Account. Also "Paused" while AirTrail is stopped.
@@ -418,6 +419,7 @@ actions:
 tasks:
   - { action: set-admin-password, severity: critical }
   - { action: set-primary-url, severity: important }
+  - { action: approve-access, severity: important } # on immich, airtrail or trek; one per account and service
 health_checks:
   - web
   - sidekiq

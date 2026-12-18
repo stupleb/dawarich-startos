@@ -2,6 +2,7 @@ import { storeJson } from '../fileModels/store.json'
 import { i18n } from '../i18n'
 import { sdk } from '../sdk'
 import {
+  clearApprovalTask,
   AIRTRAIL_ID,
   airtrailConfirmTaskId,
   airtrailInstalled,
@@ -41,7 +42,7 @@ export const connectAirtrail = sdk.Action.withInput(
   async ({ effects }) => ({
     name: i18n('Connect AirTrail'),
     description: i18n(
-      'Import a person’s AirTrail flights into Dawarich. Dawarich asks AirTrail for access, and you approve it in AirTrail’s tasks.',
+      'Import a person’s AirTrail flights into Dawarich. Dawarich asks AirTrail for access, and you approve it in its Approve Access task.',
     ),
     warning: null,
     allowedStatuses: 'only-running',
@@ -92,8 +93,10 @@ export const connectAirtrail = sdk.Action.withInput(
         await requestAirtrailAccess(
           effects,
           pendingKey,
-          `${account.email} → ${username}`,
+          account,
+          username,
         ).catch(async (e) => {
+          await clearApprovalTask(effects, AIRTRAIL_ID, account.id)
           await updateAirtrailConnection(effects, account.id, (current) =>
             current?.key ? { ...current, pendingKey: null } : null,
           )
@@ -108,7 +111,7 @@ export const connectAirtrail = sdk.Action.withInput(
       version: '1',
       title: i18n('AirTrail Access Requested'),
       message: i18n(
-        'In AirTrail’s tasks, approve Dawarich’s request with the AirTrail account ${username}. Dawarich then finishes connecting by itself and imports their flights, and its AirTrail health check shows when it has.',
+        'In the Approve Access task, approve Dawarich’s request with the AirTrail account ${username}. Dawarich then finishes connecting by itself and imports their flights, and its AirTrail health check shows when it has.',
         { username },
       ),
       result: null,

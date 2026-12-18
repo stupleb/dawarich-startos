@@ -2,6 +2,7 @@ import { storeJson } from '../fileModels/store.json'
 import { i18n } from '../i18n'
 import { sdk } from '../sdk'
 import {
+  clearApprovalTask,
   IMMICH_ID,
   immichVersionRange,
   immichMinVersion,
@@ -46,7 +47,7 @@ export const connectImmich = sdk.Action.withInput(
     return {
       name: i18n('Connect Immich'),
       description: i18n(
-        'Show a person’s Immich photos on their Dawarich map. Dawarich asks Immich for access, and you approve it in Immich’s tasks.',
+        'Show a person’s Immich photos on their Dawarich map. Dawarich asks Immich for access, and you approve it in its Approve Access task.',
       ),
       warning: null,
       allowedStatuses: 'only-running',
@@ -92,8 +93,9 @@ export const connectImmich = sdk.Action.withInput(
         pendingKey,
         problem: null,
       }))
-      await requestImmichAccess(effects, pendingKey, account.email).catch(
+      await requestImmichAccess(effects, pendingKey, account).catch(
         async (e) => {
+          await clearApprovalTask(effects, IMMICH_ID, account.id)
           await updateImmichConnection(effects, account.id, (current) =>
             current?.key ? { ...current, pendingKey: null } : null,
           )
@@ -106,7 +108,7 @@ export const connectImmich = sdk.Action.withInput(
       version: '1',
       title: i18n('Immich Access Requested'),
       message: i18n(
-        'In Immich’s tasks, approve Dawarich’s request with the Immich account that uses ${email}. Dawarich then finishes connecting by itself, and its Immich health check shows when it has.',
+        'In the Approve Access task, approve Dawarich’s request with the Immich account that uses ${email}. Dawarich then finishes connecting by itself, and its Immich health check shows when it has.',
         { email: account.email },
       ),
       result: null,
