@@ -355,7 +355,8 @@ export async function listDawarichAccounts(
     effects,
     'SELECT id, email FROM users WHERE deleted_at IS NULL ORDER BY id',
   )
-  return (out ?? '')
+  if (out === null) throw new Error(i18n('Dawarich’s database did not answer'))
+  return out
     .split('\n')
     .filter((line) => line.includes('\t'))
     .map((line) => {
@@ -705,13 +706,17 @@ export async function checkImmichAccess(
         )
         continue
       }
-      problem = await adoptImmichKey(
-        effects,
-        c,
-        c.pendingKey,
-        url,
-        account.email,
-      )
+      const pendingKey = c.pendingKey
+      const outcome = await withConnectionLock(async () => {
+        const now = (
+          (await storeJson.read((s) => s.immichConnections).once()) ?? []
+        ).find((x) => x.userId === c.userId)
+        // Connect or Disconnect Immich changed the account during the check.
+        if (now?.pendingKey?.keyHash !== pendingKey.keyHash) return 'stale'
+        return adoptImmichKey(effects, now, pendingKey, url, account.email)
+      })
+      if (outcome === 'stale') return noAnswer
+      problem = outcome
       if (!problem) {
         connected.push(email)
         continue
@@ -739,14 +744,18 @@ export async function checkImmichAccess(
     if (c.key) {
       const account = await immichKeyAccount(url, c.key.secret)
       if (account === 'no-answer') return noAnswer
-      if (account === 'unapproved')
+      if (account === 'unapproved') {
+        if (
+          !(await keyStillInUse('immichConnections', c.userId, c.key.keyHash))
+        )
+          return noAnswer
         failures.push(
           i18n(
             'Immich no longer accepts the key for ${email}. Run Connect Immich again.',
             { email },
           ),
         )
-      else connected.push(email)
+      } else connected.push(email)
     }
   }
   if (failures.length) return { result: 'failure', message: failures.join(' ') }
@@ -909,8 +918,47 @@ export async function updateAirtrailConnection(
   return next
 }
 
+let connectionQueue: Promise<void> = Promise.resolve()
+
+// The Connect, Disconnect and Confirm actions and the Immich, AirTrail and TREK checks take turns.
+export function withConnectionLock<R>(operation: () => Promise<R>): Promise<R> {
+  const result = connectionQueue.then(operation)
+  connectionQueue = result.then(
+    () => undefined,
+    () => undefined,
+  )
+  return result
+}
+
+// Connect or Disconnect can replace a key while a check is testing it.
+function keyStillInUse(
+  list: 'immichConnections' | 'airtrailConnections' | 'trekConnections',
+  userId: number,
+  keyHash: string,
+) {
+  return withConnectionLock(async () =>
+    ((await storeJson.read((s) => s[list]).once()) ?? []).some(
+      (c) => c.userId === userId && c.key?.keyHash === keyHash,
+    ),
+  )
+}
+
 export const airtrailConfirmTaskId = (userId: number) =>
   `airtrail-confirm:${userId}`
+
+export async function clearStrayAirtrailConfirmTasks(effects: T.Effects) {
+  await withConnectionLock(async () => {
+    const held = new Set(
+      ((await storeJson.read((s) => s.airtrailConnections).once()) ?? [])
+        .filter((c) => c.held)
+        .map((c) => c.userId),
+    )
+    const ids = (await queryDatabase(effects, 'SELECT id FROM users')) ?? ''
+    for (const id of ids.split('\n').filter(Boolean).map(Number))
+      if (!held.has(id))
+        await sdk.action.clearTask(effects, airtrailConfirmTaskId(id))
+  })
+}
 
 // A key approved for an unexpected account waits for Confirm AirTrail Account.
 export async function adoptAirtrailKey(
@@ -1061,14 +1109,17 @@ export async function checkAirtrailAccess(
         )
         continue
       }
-      const outcome = await adoptAirtrailKey(
-        effects,
-        c,
-        c.pendingKey,
-        url,
-        account,
-        false,
-      )
+      const pendingKey = c.pendingKey
+      const outcome = await withConnectionLock(async () => {
+        const now = (
+          (await storeJson.read((s) => s.airtrailConnections).once()) ?? []
+        ).find((x) => x.userId === c.userId)
+        // Connect or Disconnect AirTrail changed the account during the check.
+        if (now?.pendingKey?.keyHash !== pendingKey.keyHash || now.held)
+          return 'stale'
+        return adoptAirtrailKey(effects, now, pendingKey, url, account, false)
+      })
+      if (outcome === 'stale') return noAnswer
       if (outcome === 'held') {
         waiting.push(
           i18n(
@@ -1106,14 +1157,18 @@ export async function checkAirtrailAccess(
     if (c.key) {
       const account = await airtrailAccount(url, c.key.secret)
       if (account === 'no-answer') return noAnswer
-      if (account === 'unapproved')
+      if (account === 'unapproved') {
+        if (
+          !(await keyStillInUse('airtrailConnections', c.userId, c.key.keyHash))
+        )
+          return noAnswer
         failures.push(
           i18n(
             'AirTrail no longer accepts the key for ${email}. Run Connect AirTrail again.',
             { email },
           ),
         )
-      else connected.push(`${email} → ${account.username}`)
+      } else connected.push(`${email} → ${account.username}`)
     }
   }
   if (failures.length) return { result: 'failure', message: failures.join(' ') }
@@ -1317,7 +1372,17 @@ export async function checkTrekAccess(
         )
         continue
       }
-      problem = await adoptTrekKey(effects, c, c.pendingKey, url)
+      const pendingKey = c.pendingKey
+      const outcome = await withConnectionLock(async () => {
+        const now = (
+          (await storeJson.read((s) => s.trekConnections).once()) ?? []
+        ).find((x) => x.userId === c.userId)
+        // Connect or Disconnect TREK changed the account during the check.
+        if (now?.pendingKey?.keyHash !== pendingKey.keyHash) return 'stale'
+        return adoptTrekKey(effects, now, pendingKey, url)
+      })
+      if (outcome === 'stale') return noAnswer
+      problem = outcome
       if (!problem) {
         connected.push(email)
         continue
@@ -1340,14 +1405,16 @@ export async function checkTrekAccess(
     if (c.key) {
       const state = await trekKeyState(url, c.key.secret)
       if (state === 'no-answer') return noAnswer
-      if (state === 'unapproved')
+      if (state === 'unapproved') {
+        if (!(await keyStillInUse('trekConnections', c.userId, c.key.keyHash)))
+          return noAnswer
         failures.push(
           i18n(
             'TREK no longer accepts the key for ${email}. Run Connect TREK again.',
             { email },
           ),
         )
-      else connected.push(email)
+      } else connected.push(email)
     }
   }
   if (failures.length) return { result: 'failure', message: failures.join(' ') }

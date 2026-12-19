@@ -11,6 +11,7 @@ import {
   airtrailInstalled,
   appMounts,
   checkAirtrailAccess,
+  clearStrayAirtrailConfirmTasks,
   checkImmichAccess,
   checkTrekAccess,
   databaseEnv,
@@ -212,6 +213,16 @@ export const main = sdk.setupMain(async ({ effects }) => {
           if (admin.pending && stored === admin.password) {
             await storeJson.merge(effects, { adminPasswordPending: false })
           }
+          return null
+        },
+      },
+      requires: ['setup'],
+    })
+    .addOneshot('airtrail-confirm-tasks', {
+      subcontainer: null,
+      exec: {
+        fn: async () => {
+          await clearStrayAirtrailConfirmTasks(effects)
           return null
         },
       },
