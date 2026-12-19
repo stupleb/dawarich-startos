@@ -88,7 +88,7 @@ const dict = {
   'This Immich can’t let Dawarich add locations to photos. Run Connect Immich with Add locations to photos off, or update Immich.': 96,
 
   // actions/connectImmich.ts
-  'Approve the request in Immich with the Immich account that uses the same email address.': 83,
+  'Approve the request in StartOS with the Immich account that uses the same email address.': 83,
   'Show a person’s Immich photos on their Dawarich map. Dawarich asks Immich for access, and you approve it in its Approve Access task.': 84,
   'Immich Access Requested': 85,
   'In the Approve Access task, approve Dawarich’s request with the Immich account that uses ${email}. Dawarich then finishes connecting by itself, and its Immich health check shows when it has.': 86,
@@ -134,7 +134,7 @@ const dict = {
   'Import a person’s AirTrail flights into Dawarich. Dawarich asks AirTrail for access, and you approve it in its Approve Access task.': 120,
   AirTrail: 121,
   'AirTrail username': 122,
-  'The person’s username in AirTrail. Dawarich checks that the account approved in AirTrail is this one.': 123,
+  'The person’s username in AirTrail. Dawarich checks that the approved AirTrail account is this one.': 123,
   'Start AirTrail first': 124,
   'AirTrail Access Requested': 125,
   'In the Approve Access task, approve Dawarich’s request with the AirTrail account ${username}. Dawarich then finishes connecting by itself and imports their flights, and its AirTrail health check shows when it has.': 126,
@@ -188,6 +188,7 @@ const dict = {
   'Approve Dawarich reading ${email}’s Immich photos and adding locations to them': 170,
   'Approve Dawarich reading ${username}’s AirTrail flights for ${email}': 171,
   'Approve Dawarich reading TREK trips for ${email}': 172,
+  'Dawarich’s database did not answer': 173,
 } as const
 
 /**

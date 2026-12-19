@@ -11,6 +11,7 @@ import {
   saveConnectionSettings,
   updateImmichConnection,
   withDependency,
+  withConnectionLock,
 } from '../utils'
 
 const { InputSpec, Value } = sdk
@@ -51,42 +52,54 @@ export const disconnectImmich = sdk.Action.withInput(
 
   async () => ({}),
 
-  async ({ effects, input }) => {
-    const connections =
-      (await storeJson.read((s) => s.immichConnections).once()) ?? []
-    const connection = connections.find(
-      (c) => String(c.userId) === input.userId,
-    )
-    if (!connection)
-      throw new Error(i18n('That account is not connected to Immich'))
-    // An uninstalled Immich took its keys with it.
-    if (await immichVersion(effects).once()) {
+  async ({ effects, input }) =>
+    withConnectionLock(async () => {
+      const connections =
+        (await storeJson.read((s) => s.immichConnections).once()) ?? []
+      const connection = connections.find(
+        (c) => String(c.userId) === input.userId,
+      )
+      if (!connection)
+        throw new Error(i18n('That account is not connected to Immich'))
+      // An uninstalled Immich took its keys with it.
+      if (await immichVersion(effects).once()) {
+        if (
+          !(await sdk.getStatus(effects, { packageId: IMMICH_ID }).once())
+            ?.started
+        )
+          throw new Error(i18n('Start Immich first'))
+        await withDependency(
+          effects,
+          IMMICH_ID,
+          immichVersionRange,
+          async () => {
+            for (const key of [connection.key, connection.pendingKey])
+              if (key) await revokeImmichAccess(effects, key.keyHash)
+          },
+        )
+      }
       if (
-        !(await sdk.getStatus(effects, { packageId: IMMICH_ID }).once())
-          ?.started
+        (await listDawarichAccounts(effects)).some(
+          (a) => a.id === connection.userId,
+        )
       )
-        throw new Error(i18n('Start Immich first'))
-      await withDependency(effects, IMMICH_ID, immichVersionRange, async () => {
-        for (const key of [connection.key, connection.pendingKey])
-          if (key) await revokeImmichAccess(effects, key.keyHash)
-      })
-    }
-    if (
-      (await listDawarichAccounts(effects)).some(
-        (a) => a.id === connection.userId,
-      )
-    )
-      await saveConnectionSettings(effects, 'immich', connection.userId, '', '')
-    await updateImmichConnection(effects, connection.userId, () => null)
-    await clearApprovalTask(effects, IMMICH_ID, connection.userId)
-    return {
-      version: '1',
-      title: i18n('Immich Disconnected'),
-      message: i18n(
-        'Dawarich no longer reads ${email}’s Immich photos, and its access in Immich is revoked.',
-        { email: connection.email },
-      ),
-      result: null,
-    }
-  },
+        await saveConnectionSettings(
+          effects,
+          'immich',
+          connection.userId,
+          '',
+          '',
+        )
+      await updateImmichConnection(effects, connection.userId, () => null)
+      await clearApprovalTask(effects, IMMICH_ID, connection.userId)
+      return {
+        version: '1',
+        title: i18n('Immich Disconnected'),
+        message: i18n(
+          'Dawarich no longer reads ${email}’s Immich photos, and its access in Immich is revoked.',
+          { email: connection.email },
+        ),
+        result: null,
+      }
+    }),
 )

@@ -12,6 +12,7 @@ import {
   saveConnectionSettings,
   updateAirtrailConnection,
   withDependency,
+  withConnectionLock,
 } from '../utils'
 
 const { InputSpec, Value } = sdk
@@ -52,55 +53,56 @@ export const disconnectAirtrail = sdk.Action.withInput(
 
   async () => ({}),
 
-  async ({ effects, input }) => {
-    const connection = (
-      (await storeJson.read((s) => s.airtrailConnections).once()) ?? []
-    ).find((c) => String(c.userId) === input.userId)
-    if (!connection)
-      throw new Error(i18n('That account is not connected to AirTrail'))
-    // An uninstalled AirTrail took its keys with it.
-    if (await airtrailInstalled(effects).once()) {
+  async ({ effects, input }) =>
+    withConnectionLock(async () => {
+      const connection = (
+        (await storeJson.read((s) => s.airtrailConnections).once()) ?? []
+      ).find((c) => String(c.userId) === input.userId)
+      if (!connection)
+        throw new Error(i18n('That account is not connected to AirTrail'))
+      // An uninstalled AirTrail took its keys with it.
+      if (await airtrailInstalled(effects).once()) {
+        if (
+          !(await sdk.getStatus(effects, { packageId: AIRTRAIL_ID }).once())
+            ?.started
+        )
+          throw new Error(i18n('Start AirTrail first'))
+        await withDependency(
+          effects,
+          AIRTRAIL_ID,
+          airtrailVersionRange,
+          async () => {
+            for (const key of [connection.key, connection.pendingKey])
+              if (key) await revokeAirtrailAccess(effects, key.keyHash)
+          },
+        )
+      }
       if (
-        !(await sdk.getStatus(effects, { packageId: AIRTRAIL_ID }).once())
-          ?.started
+        (await listDawarichAccounts(effects)).some(
+          (a) => a.id === connection.userId,
+        )
       )
-        throw new Error(i18n('Start AirTrail first'))
-      await withDependency(
+        await saveConnectionSettings(
+          effects,
+          'airtrail',
+          connection.userId,
+          '',
+          '',
+        )
+      await updateAirtrailConnection(effects, connection.userId, () => null)
+      await clearApprovalTask(effects, AIRTRAIL_ID, connection.userId)
+      await sdk.action.clearTask(
         effects,
-        AIRTRAIL_ID,
-        airtrailVersionRange,
-        async () => {
-          for (const key of [connection.key, connection.pendingKey])
-            if (key) await revokeAirtrailAccess(effects, key.keyHash)
-        },
+        airtrailConfirmTaskId(connection.userId),
       )
-    }
-    if (
-      (await listDawarichAccounts(effects)).some(
-        (a) => a.id === connection.userId,
-      )
-    )
-      await saveConnectionSettings(
-        effects,
-        'airtrail',
-        connection.userId,
-        '',
-        '',
-      )
-    await updateAirtrailConnection(effects, connection.userId, () => null)
-    await clearApprovalTask(effects, AIRTRAIL_ID, connection.userId)
-    await sdk.action.clearTask(
-      effects,
-      airtrailConfirmTaskId(connection.userId),
-    )
-    return {
-      version: '1',
-      title: i18n('AirTrail Disconnected'),
-      message: i18n(
-        'Dawarich no longer reads ${email}’s AirTrail flights, and its access in AirTrail is revoked.',
-        { email: connection.email },
-      ),
-      result: null,
-    }
-  },
+      return {
+        version: '1',
+        title: i18n('AirTrail Disconnected'),
+        message: i18n(
+          'Dawarich no longer reads ${email}’s AirTrail flights, and its access in AirTrail is revoked.',
+          { email: connection.email },
+        ),
+        result: null,
+      }
+    }),
 )

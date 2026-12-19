@@ -64,11 +64,11 @@ If you would rather not run OwnTracks Recorder at all, point the OwnTracks app a
 
 This part is optional, and its actions only appear once Immich is installed.
 
-Dawarich can show each person's Immich photos on their map, at the places they were taken. You connect their Dawarich account in Dawarich, then approve it in Immich with the Immich account that uses the same email address.
+Dawarich can show each person's Immich photos on their map, at the places they were taken. You connect their Dawarich account in Dawarich, then approve the request in StartOS with the Immich account that uses the same email address.
 
 1. Check that the person's Dawarich account (**Account** in Dawarich) and their Immich account use the same email address. Change one of them if they differ.
 2. With Dawarich and Immich running, run **Connect Immich** and choose the person's Dawarich account. Leave **Add locations to photos** off unless you want Dawarich's Enrich feature to write positions from their location history into their Immich photos that have none.
-3. On Dawarich's page in StartOS, open the **Approve Access** task that names the person's email. Leave **Approve** selected, check that **Immich Account** shows the person's account, and submit.
+3. On Dawarich's page in StartOS, open the **Approve Access** task that names the person's email. Leave **Approve** selected, check that **Immich Account** shows the person's account, and submit. With an older Immich, the task is on Immich's page instead, and you choose the person's account yourself.
 4. Within a minute, Dawarich's **Immich** health check lists the person's email as connected. Open their map in Dawarich: their photos appear for the dates you view.
 
 The person doesn't have to do anything in Immich, and whoever approves the request decides whose photos Dawarich reads. Immich lists the key Dawarich uses among that account's API keys as "StartOS: dawarich".
@@ -83,11 +83,11 @@ If you'd rather not give both accounts the same email, the person can connect un
 
 This part is optional, and its actions only appear once AirTrail is installed.
 
-Dawarich can import the flights a person logged in AirTrail and draw them on their map. You connect their Dawarich account in Dawarich, then approve it in AirTrail.
+Dawarich can import the flights a person logged in AirTrail and draw them on their map. You connect their Dawarich account in Dawarich, then approve the request in StartOS with their AirTrail account.
 
 1. Find the person's current username in AirTrail (their **Settings → General**). People can change it, so check it now rather than from memory.
 2. With Dawarich and AirTrail running, run **Connect AirTrail**, choose the person's Dawarich account and enter that AirTrail username.
-3. On Dawarich's page in StartOS, open the **Approve Access** task that names the person's email and the username. Leave **Approve** selected, check that **AirTrail Account** shows that account, and submit.
+3. On Dawarich's page in StartOS, open the **Approve Access** task that names the person's email and the username. Leave **Approve** selected, check that **AirTrail Account** shows that account, and submit. With an older AirTrail, the task is on AirTrail's page instead, and you choose that account yourself.
 4. Within a minute, Dawarich's **AirTrail** health check shows the person's email and AirTrail account as connected, and their flights are imported.
 
 If the account you approved isn't the username you entered, nothing is imported. Dawarich raises a task instead: run **Confirm AirTrail Account** to use that account or to refuse it, which removes Dawarich's key from AirTrail. This stops one person's flights from landing in another person's Dawarich account.
@@ -100,10 +100,10 @@ The approved AirTrail account keeps working if its username is changed later. If
 
 This part is optional, and its actions only appear once TREK is installed.
 
-Dawarich can copy the trips a person plans in TREK into their Dawarich trips, with each day's places, notes, bookings and stays, and keep them up to date. You connect their Dawarich account in Dawarich, approve it in TREK, and then the person chooses which trips to copy.
+Dawarich can copy the trips a person plans in TREK into their Dawarich trips, with each day's places, notes, bookings and stays, and keep them up to date. You connect their Dawarich account in Dawarich, approve the request in StartOS with their TREK account, and then the person chooses which trips to copy.
 
 1. With Dawarich and TREK running, run **Connect TREK** and choose the person's Dawarich account.
-2. On Dawarich's page in StartOS, open the **Approve Access** task that names the person's email. Leave **Approve** selected, choose their account under **TREK Account**, and submit.
+2. On Dawarich's page in StartOS, open the **Approve Access** task that names the person's email. Leave **Approve** selected, choose their account under **TREK Account**, and submit. With an older TREK, the task is on TREK's page instead.
 3. Within a minute, Dawarich's **TREK** health check shows the person's email as connected.
 4. Signed in to Dawarich as that person, open **Settings → Integrations → TREK**, click **Choose trips**, tick the trips to copy and click **Import selected trips**. Only trips with start and end dates in TREK can be chosen.
 

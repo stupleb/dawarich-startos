@@ -14,6 +14,7 @@ import {
   revokeImmichAccess,
   updateImmichConnection,
   withDependency,
+  withConnectionLock,
 } from '../utils'
 
 const { InputSpec, Value } = sdk
@@ -24,7 +25,7 @@ const inputSpec = InputSpec.of({
     return {
       name: i18n('Dawarich account'),
       description: i18n(
-        'Approve the request in Immich with the Immich account that uses the same email address.',
+        'Approve the request in StartOS with the Immich account that uses the same email address.',
       ),
       values: Object.fromEntries(accounts.map((a) => [String(a.id), a.email])),
       default: null,
@@ -68,50 +69,52 @@ export const connectImmich = sdk.Action.withInput(
 
   async () => ({}),
 
-  async ({ effects, input }) => {
-    const account = (await listDawarichAccounts(effects)).find(
-      (a) => String(a.id) === input.userId,
-    )
-    if (!account)
-      throw new Error(i18n('That Dawarich account no longer exists'))
-    if (
-      !(await sdk.getStatus(effects, { packageId: IMMICH_ID }).once())?.started
-    )
-      throw new Error(i18n('Start Immich first'))
-
-    const previous = (
-      (await storeJson.read((s) => s.immichConnections).once()) ?? []
-    ).find((c) => c.userId === account.id)
-    const pendingKey = newImmichKey(input.enrich)
-    await withDependency(effects, IMMICH_ID, immichVersionRange, async () => {
-      if (previous?.pendingKey)
-        await revokeImmichAccess(effects, previous.pendingKey.keyHash)
-      await updateImmichConnection(effects, account.id, (current) => ({
-        userId: account.id,
-        email: account.email,
-        key: current?.key ?? null,
-        pendingKey,
-        problem: null,
-      }))
-      await requestImmichAccess(effects, pendingKey, account).catch(
-        async (e) => {
-          await clearApprovalTask(effects, IMMICH_ID, account.id)
-          await updateImmichConnection(effects, account.id, (current) =>
-            current?.key ? { ...current, pendingKey: null } : null,
-          )
-          throw e
-        },
+  async ({ effects, input }) =>
+    withConnectionLock(async () => {
+      const account = (await listDawarichAccounts(effects)).find(
+        (a) => String(a.id) === input.userId,
       )
-    })
+      if (!account)
+        throw new Error(i18n('That Dawarich account no longer exists'))
+      if (
+        !(await sdk.getStatus(effects, { packageId: IMMICH_ID }).once())
+          ?.started
+      )
+        throw new Error(i18n('Start Immich first'))
 
-    return {
-      version: '1',
-      title: i18n('Immich Access Requested'),
-      message: i18n(
-        'In the Approve Access task, approve Dawarich’s request with the Immich account that uses ${email}. Dawarich then finishes connecting by itself, and its Immich health check shows when it has.',
-        { email: account.email },
-      ),
-      result: null,
-    }
-  },
+      const previous = (
+        (await storeJson.read((s) => s.immichConnections).once()) ?? []
+      ).find((c) => c.userId === account.id)
+      const pendingKey = newImmichKey(input.enrich)
+      await withDependency(effects, IMMICH_ID, immichVersionRange, async () => {
+        if (previous?.pendingKey)
+          await revokeImmichAccess(effects, previous.pendingKey.keyHash)
+        await updateImmichConnection(effects, account.id, (current) => ({
+          userId: account.id,
+          email: account.email,
+          key: current?.key ?? null,
+          pendingKey,
+          problem: null,
+        }))
+        await requestImmichAccess(effects, pendingKey, account).catch(
+          async (e) => {
+            await clearApprovalTask(effects, IMMICH_ID, account.id)
+            await updateImmichConnection(effects, account.id, (current) =>
+              current?.key ? { ...current, pendingKey: null } : null,
+            )
+            throw e
+          },
+        )
+      })
+
+      return {
+        version: '1',
+        title: i18n('Immich Access Requested'),
+        message: i18n(
+          'In the Approve Access task, approve Dawarich’s request with the Immich account that uses ${email}. Dawarich then finishes connecting by itself, and its Immich health check shows when it has.',
+          { email: account.email },
+        ),
+        result: null,
+      }
+    }),
 )

@@ -11,6 +11,7 @@ import {
   trekVersionRange,
   updateTrekConnection,
   withDependency,
+  withConnectionLock,
 } from '../utils'
 
 const { InputSpec, Value } = sdk
@@ -51,46 +52,48 @@ export const disconnectTrek = sdk.Action.withInput(
 
   async () => ({}),
 
-  async ({ effects, input }) => {
-    const connection = (
-      (await storeJson.read((s) => s.trekConnections).once()) ?? []
-    ).find((c) => String(c.userId) === input.userId)
-    if (!connection)
-      throw new Error(i18n('That account is not connected to TREK'))
-    // An uninstalled TREK took its keys with it.
-    if (await trekInstalled(effects).once()) {
+  async ({ effects, input }) =>
+    withConnectionLock(async () => {
+      const connection = (
+        (await storeJson.read((s) => s.trekConnections).once()) ?? []
+      ).find((c) => String(c.userId) === input.userId)
+      if (!connection)
+        throw new Error(i18n('That account is not connected to TREK'))
+      // An uninstalled TREK took its keys with it.
+      if (await trekInstalled(effects).once()) {
+        if (
+          !(await sdk.getStatus(effects, { packageId: TREK_ID }).once())
+            ?.started
+        )
+          throw new Error(i18n('Start TREK first'))
+        await withDependency(effects, TREK_ID, trekVersionRange, async () => {
+          for (const key of [connection.key, connection.pendingKey])
+            if (key) await revokeTrekAccess(effects, key.keyHash)
+        })
+      }
       if (
-        !(await sdk.getStatus(effects, { packageId: TREK_ID }).once())?.started
+        connection.key &&
+        (await listDawarichAccounts(effects)).some(
+          (a) => a.id === connection.userId,
+        )
       )
-        throw new Error(i18n('Start TREK first'))
-      await withDependency(effects, TREK_ID, trekVersionRange, async () => {
-        for (const key of [connection.key, connection.pendingKey])
-          if (key) await revokeTrekAccess(effects, key.keyHash)
-      })
-    }
-    if (
-      connection.key &&
-      (await listDawarichAccounts(effects)).some(
-        (a) => a.id === connection.userId,
-      )
-    )
-      await saveConnectionSettings(
-        effects,
-        'trek',
-        connection.userId,
-        '',
-        connection.key.secret,
-      )
-    await updateTrekConnection(effects, connection.userId, () => null)
-    await clearApprovalTask(effects, TREK_ID, connection.userId)
-    return {
-      version: '1',
-      title: i18n('TREK Disconnected'),
-      message: i18n(
-        'Dawarich no longer syncs ${email}’s TREK trips, and its access in TREK is revoked. The trips already imported stay.',
-        { email: connection.email },
-      ),
-      result: null,
-    }
-  },
+        await saveConnectionSettings(
+          effects,
+          'trek',
+          connection.userId,
+          '',
+          connection.key.secret,
+        )
+      await updateTrekConnection(effects, connection.userId, () => null)
+      await clearApprovalTask(effects, TREK_ID, connection.userId)
+      return {
+        version: '1',
+        title: i18n('TREK Disconnected'),
+        message: i18n(
+          'Dawarich no longer syncs ${email}’s TREK trips, and its access in TREK is revoked. The trips already imported stay.',
+          { email: connection.email },
+        ),
+        result: null,
+      }
+    }),
 )

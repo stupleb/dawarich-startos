@@ -1,18 +1,18 @@
 import { IMPOSSIBLE, VersionInfo } from '@start9labs/start-sdk'
 
 export const current = VersionInfo.of({
-  version: '1.25.0:1',
+  version: '1.25.0:2',
   releaseNotes: {
     en_US:
-      'Connecting Immich, AirTrail or TREK now raises the approval task here, on Dawarich’s page, and for Immich and AirTrail it opens with the right account already selected. This needs the release of that service that supports it; with an older one the task still appears on that service’s page.',
+      'Dawarich clears a Confirm AirTrail Account task once nothing is left to confirm, and keeps reading photos, flights and trips when Connect Immich, AirTrail or TREK runs again while a connection is finishing.',
     es_ES:
-      'Conectar Immich, AirTrail o TREK crea ahora la tarea de aprobación aquí, en la página de Dawarich, y para Immich y AirTrail se abre con la cuenta correcta ya seleccionada. Requiere la versión de ese servicio que lo admite; con una anterior, la tarea sigue apareciendo en la página de ese servicio.',
+      'Dawarich quita la tarea Confirmar cuenta de AirTrail cuando ya no queda nada que confirmar, y sigue leyendo fotos, vuelos y viajes cuando se vuelve a ejecutar Conectar Immich, AirTrail o TREK mientras una conexión se completa.',
     de_DE:
-      'Beim Verbinden von Immich, AirTrail oder TREK entsteht die Genehmigungsaufgabe jetzt hier auf der Seite von Dawarich, und für Immich und AirTrail öffnet sie sich mit dem richtigen Konto als Auswahl. Dafür ist die Version des jeweiligen Dienstes nötig, die das unterstützt; mit einer älteren erscheint die Aufgabe weiterhin auf der Seite dieses Dienstes.',
+      'Dawarich entfernt die Aufgabe AirTrail-Konto bestätigen, sobald nichts mehr zu bestätigen ist, und liest weiter Fotos, Flüge und Reisen, wenn Immich, AirTrail oder TREK verbinden erneut läuft, während eine Verbindung noch abgeschlossen wird.',
     pl_PL:
-      'Połączenie z Immich, AirTrail lub TREK tworzy teraz zadanie zatwierdzenia tutaj, na stronie Dawarich, a dla Immich i AirTrail otwiera się ono z już wybranym właściwym kontem. Wymaga to wersji danej usługi, która to obsługuje; przy starszej zadanie nadal pojawia się na stronie tej usługi.',
+      'Dawarich usuwa zadanie Potwierdź konto AirTrail, gdy nie ma już nic do potwierdzenia, i nadal odczytuje zdjęcia, loty i podróże, gdy Połącz Immich, AirTrail lub TREK zostanie uruchomione ponownie w trakcie kończenia połączenia.',
     fr_FR:
-      'Connecter Immich, AirTrail ou TREK crée désormais la tâche d’approbation ici, sur la page de Dawarich, et pour Immich et AirTrail elle s’ouvre avec le bon compte déjà sélectionné. Il faut la version de ce service qui le prend en charge ; avec une version plus ancienne, la tâche apparaît toujours sur la page de ce service.',
+      'Dawarich retire la tâche Confirmer le compte AirTrail quand il ne reste rien à confirmer, et continue de lire photos, vols et voyages quand Connecter Immich, AirTrail ou TREK est relancé pendant qu’une connexion se termine.',
   },
   migrations: {
     up: async ({ effects }) => {},
