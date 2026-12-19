@@ -2,6 +2,7 @@ import { storeJson } from '../fileModels/store.json'
 import { i18n } from '../i18n'
 import { sdk } from '../sdk'
 import {
+  clearApprovalTask,
   AIRTRAIL_ID,
   airtrailConfirmTaskId,
   airtrailInstalled,
@@ -87,6 +88,7 @@ export const disconnectAirtrail = sdk.Action.withInput(
         '',
       )
     await updateAirtrailConnection(effects, connection.userId, () => null)
+    await clearApprovalTask(effects, AIRTRAIL_ID, connection.userId)
     await sdk.action.clearTask(
       effects,
       airtrailConfirmTaskId(connection.userId),

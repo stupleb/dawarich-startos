@@ -2,6 +2,7 @@ import { storeJson } from '../fileModels/store.json'
 import { i18n } from '../i18n'
 import { sdk } from '../sdk'
 import {
+  clearApprovalTask,
   listDawarichAccounts,
   newTrekKey,
   requestTrekAccess,
@@ -32,7 +33,7 @@ export const connectTrek = sdk.Action.withInput(
   async ({ effects }) => ({
     name: i18n('Connect TREK'),
     description: i18n(
-      'Sync a person’s TREK trips into Dawarich. Dawarich asks TREK for access, and you approve it in TREK’s tasks.',
+      'Sync a person’s TREK trips into Dawarich. Dawarich asks TREK for access, and you approve it in its Approve Access task.',
     ),
     warning: null,
     allowedStatuses: 'only-running',
@@ -67,21 +68,20 @@ export const connectTrek = sdk.Action.withInput(
         pendingKey,
         problem: null,
       }))
-      await requestTrekAccess(effects, pendingKey, account.email).catch(
-        async (e) => {
-          await updateTrekConnection(effects, account.id, (current) =>
-            current?.key ? { ...current, pendingKey: null } : null,
-          )
-          throw e
-        },
-      )
+      await requestTrekAccess(effects, pendingKey, account).catch(async (e) => {
+        await clearApprovalTask(effects, TREK_ID, account.id)
+        await updateTrekConnection(effects, account.id, (current) =>
+          current?.key ? { ...current, pendingKey: null } : null,
+        )
+        throw e
+      })
     })
 
     return {
       version: '1',
       title: i18n('TREK Access Requested'),
       message: i18n(
-        'In TREK’s tasks, approve Dawarich’s request with the TREK account whose trips go to ${email}. Dawarich then finishes connecting by itself, and its TREK health check shows when it has. To choose which trips to import, sign in to Dawarich as ${email} and open Settings → Integrations → TREK.',
+        'In the Approve Access task, approve Dawarich’s request with the TREK account whose trips go to ${email}. Dawarich then finishes connecting by itself, and its TREK health check shows when it has. To choose which trips to import, sign in to Dawarich as ${email} and open Settings → Integrations → TREK.',
         { email: account.email },
       ),
       result: null,
