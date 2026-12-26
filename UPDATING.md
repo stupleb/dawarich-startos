@@ -19,7 +19,7 @@ Confirm the image tag exists for `amd64` and `arm64` before pinning it. Dawarich
 3. Diff what the package runs or depends on between the two tags:
 
    ```bash
-   git -C <dawarich clone> diff <old>..<new> -- docker/ db/seeds.rb config/environments/production.rb lib/smtp_config.rb \
+   git -C <dawarich clone> diff <old>..<new> -- docker/ app/controllers/first_admin_setups_controller.rb config/environments/production.rb lib/smtp_config.rb \
      app/controllers/api/v1/owntracks app/controllers/api/v1/imports_controller.rb app/services/own_tracks/params.rb \
      app/services/settings/update.rb app/services/immich/connection_tester.rb \
      app/services/concerns/url_validatable.rb app/services/integrations/transport.rb \
@@ -29,7 +29,7 @@ Confirm the image tag exists for `amd64` and `arm64` before pinning it. Dawarich
    ```
 
    - `docker/web-entrypoint.sh` and `docker/sidekiq-entrypoint.sh` run as-is; a new step there needs nothing. A new required variable or service in `docker/docker-compose.yml` needs adding to `startos/utils.ts` / `startos/main.ts`.
-   - `db/seeds.rb` must still create the demo account only when there are no users — the package creates its admin before the seed runs, and that is the whole guarantee.
+   - Dawarich opens `/setup` to register the first administrator until `User.setup_complete?` is true, which is as soon as any user row exists. The package creates its admin in `setup` before `web` serves, and that is the whole guarantee: a change to that condition needs the same ordering.
    - The Recorder sync (`assets/recorder-sync.rb`) depends on the OwnTracks endpoint, the imports API, and Dawarich converting OwnTracks speed only when `topic` is present.
    - `assets/admin.rb` depends on the `User` model's attributes.
    - Connect Immich, AirTrail and TREK save `http://startos.internal:<port>` URLs, and Connect Photon a `startos.internal:<port>` host, which resolve to a private address, so Dawarich must keep allowing private addresses for integrations while `SELF_HOSTED=true` (`url_validatable.rb`).

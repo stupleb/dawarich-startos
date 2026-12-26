@@ -9,7 +9,7 @@
 > upstream documentation is accurate and fully applicable — see the
 > Documentation section of `instructions.md` for links.
 
-[Dawarich](https://github.com/Freika/dawarich) keeps a location history — from phone apps, from imported Google Takeout and other files — and shows it as a map, timeline, visits, trips and statistics. This package runs it with its database and job queue, creates the admin account itself so the upstream demo account never exists, can mirror the users of the OwnTracks Recorder package into Dawarich accounts, can connect Dawarich accounts to their Immich photos, AirTrail flights and TREK trips, and can look up addresses with Photon.
+[Dawarich](https://github.com/Freika/dawarich) keeps a location history — from phone apps, from imported Google Takeout and other files — and shows it as a map, timeline, visits, trips and statistics. This package runs it with its database and job queue, creates the admin account itself before Dawarich serves anything, can mirror the users of the OwnTracks Recorder package into Dawarich accounts, can connect Dawarich accounts to their Immich photos, AirTrail flights and TREK trips, and can look up addresses with Photon.
 
 - **Upstream repo:** <https://github.com/Freika/dawarich>
 - **Wrapper repo:** <https://github.com/stupleb/dawarich-startos>
@@ -63,13 +63,13 @@ Every Rails process runs with `RAILS_ENV=production` and `SELF_HOSTED=true`, so 
 
 Four volumes. Only the database and the files Dawarich stores are user data; the rest is package state or rebuildable.
 
-| Volume    | Mount point                                       | Contents                                                                       |
-| --------- | ------------------------------------------------- | ------------------------------------------------------------------------------ |
-| `startos` | — (host side)                                     | `store.json`                                                                   |
-| `main`    | its `storage/` at `/var/app/storage` (`dawarich`) | Active Storage: uploaded import files, exports, posters, route videos          |
-| `main`    | its `recorder-sync/` at `/sync` (`recorder-sync`) | `state.json` (per-file progress) and `status.json` (read by the health check)  |
-| `db`      | `/var/lib/postgresql` (`postgres`)                | The PostgreSQL cluster, data in its `data/`                                    |
-| `valkey`  | `/data` (`valkey`)                                | Valkey's snapshot, saved every five minutes that have a change and on shutdown |
+| Volume    | Mount point                                       | Contents                                                                      |
+| --------- | ------------------------------------------------- | ----------------------------------------------------------------------------- |
+| `startos` | — (host side)                                     | `store.json`                                                                  |
+| `main`    | its `storage/` at `/var/app/storage` (`dawarich`) | Active Storage: uploaded import files, exports, posters, route videos         |
+| `main`    | its `recorder-sync/` at `/sync` (`recorder-sync`) | `state.json` (per-file progress) and `status.json` (read by the health check) |
+| `db`      | `/var/lib/postgresql` (`postgres`)                | The PostgreSQL cluster, data in its `data/`                                   |
+| `valkey`  | `/data` (`valkey`)                                | Valkey's snapshot, saved once an hour that has a change and on shutdown       |
 
 The location history itself — points, tracks, visits, places, trips, stats — is in PostgreSQL.
 
@@ -150,7 +150,7 @@ Nothing about the admin account is left to whoever opens the address first.
 
 1. Install generates the database password, `SECRET_KEY_BASE` and the three two-factor keys. No primary URL is stored; email links use the fallback address, and an important task asks for the address to be confirmed.
 2. The critical **Set Admin Password** task blocks the first start. It asks for the email the admin will sign in with, generates the password, and shows both.
-3. The first start runs every migration, then `setup` creates the admin with that email before upstream's `db:seed` runs. `db:seed` creates `demo@dawarich.app` / `safepassword` only when there are no users, so on this package that account never exists. It still loads the country borders, regions and default tags.
+3. The first start runs every migration, then `setup` creates the admin with that email before `web` serves anything, so Dawarich's first-run page at `/setup`, where the first visitor would register the administrator, is never open. Upstream's `db:seed`, run by `web`, loads the country borders, regions and default tags.
 
 The first start takes about a minute on a small x86 server; later starts take under a minute.
 
@@ -339,7 +339,7 @@ The database is dumped, not copied: `sdk.Backups.withPgDump` runs `pg_dump` of t
 
 What the package leaves out or does differently from upstream's Docker setup.
 
-1. **The demo account is never created.** The admin account is created with the email given to Set Admin Password.
+1. **The first-run page at `/setup` never opens.** The admin account is created with the email given to Set Admin Password before Dawarich serves anything.
 2. **The OwnTracks Recorder sync is one-way and polled,** so deleting tracks in the Recorder does not delete them in Dawarich.
 3. **Only locations are synced from the Recorder** — not waypoints, region transitions, cards or friends.
 4. **No OIDC sign-in, S3 storage, Prometheus metrics or watched-import folder** — none of them is configured by the package.

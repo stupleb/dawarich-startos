@@ -162,7 +162,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
           '--dir',
           '/data',
           '--save',
-          '300 1',
+          '3600 1',
           '--loglevel',
           'warning',
           '--appendonly',
