@@ -6,7 +6,7 @@ Develop it inside a StartOS packaging workspace created by `start-cli s9pk init-
 which provides the packaging guide and agent context one level up. If you're reading this in a
 bare clone with no workspace, the full guide is at <https://docs.start9.com/packaging>.
 
-- **Nothing may run upstream's `db:seed` before `setup` has created the admin.** The seed creates `demo@dawarich.app` / `safepassword` whenever the users table is empty, which is why `web` (whose entrypoint seeds) requires `admin-applied`.
+- **`web` must not serve before `setup` has created the admin.** While no user exists, Dawarich opens `/setup`, where whoever arrives first registers the administrator, which is why `web` requires `admin-applied`.
 - **Don't set Dawarich's instance-setting variables** (`PHOTON_API_HOST`, `GEOAPIFY_API_KEY`, `STORE_GEODATA`, …) from `main.ts`: each one pins its field read-only under Settings → Instance.
 - **Keep `assets/recorder-sync.rb` on Dawarich's public API** (`/api/v1/imports`, `/api/v1/owntracks/points`) and Ruby's standard library. `rails runner` calls into Dawarich's internals break on upgrades, and the script runs with plain `ruby`, not `bundle exec`.
 - **Keep `assets/immich.rb` and `assets/airtrail.rb` on `Settings::Update`.** Dawarich's public settings API stores the integration fields without testing them or recording the connection status the Integrations page shows.

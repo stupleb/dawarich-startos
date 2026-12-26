@@ -6,7 +6,7 @@
 
 ## What you get on StartOS
 
-- **Dawarich with its own database**, ready to sign in to. The package creates the admin account for you, so the public demo login upstream ships with never exists on your server.
+- **Dawarich with its own database**, ready to sign in to. The package creates the admin account for you before Dawarich opens, so nobody else can claim it.
 - **One address for everything:** the **Web UI** interface is both the website you open and the address your phone apps send locations to.
 - **Optional OwnTracks Recorder sync:** if you already run OwnTracks Recorder on this server, Dawarich can import each person's history from it and keep adding their new locations.
 - **Optional Immich photos:** if you run Immich on this server, Dawarich can show each person's photos on their map.
@@ -37,7 +37,7 @@ On a `.local` or LAN IP address, the phone has to trust your server's root CA, t
 
 ### Place names
 
-Out of the box Dawarich does not look up addresses, so visits, places and city statistics stay unnamed. An admin can pick a reverse-geocoding provider under **Settings → Instance**. That provider then receives the coordinates Dawarich looks up.
+Out of the box Dawarich does not look up addresses, so visits, places and city statistics stay unnamed. An admin can pick a reverse-geocoding provider under **Settings → Instance**. That provider then receives the coordinates Dawarich looks up. **Map matching**, also under **Settings → Instance**, is off until an admin sets it up; it then sends track points, including those inside privacy zones, to the matching service chosen there.
 
 ## Using Dawarich with OwnTracks Recorder
 
@@ -50,7 +50,7 @@ If your phones already send their locations to OwnTracks Recorder on this server
 3. With Dawarich running, run **Link OwnTracks Recorder User**. Pick the Recorder user and the Dawarich account their locations should go to.
 4. Dawarich restarts, imports that person's full history (it appears on their **Imports** page), and from then on adds each new location within about 15 seconds.
 
-Repeat for each person. **Unlink OwnTracks Recorder User** stops following someone; what was already imported stays.
+Repeat for each person. **Unlink OwnTracks Recorder User** stops following someone; what was already imported stays. Dawarich's own OwnTracks Recorder connection under **Settings → Integrations** isn't needed: the link already brings in every phone's locations as they arrive.
 
 Keep OwnTracks Recorder running. While it is stopped, Dawarich shows a warning about it and the **OwnTracks Recorder Sync** check says it is paused. Once the Recorder runs again, the locations it receives reach Dawarich as before.
 
